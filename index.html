@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TalentGraph — knowledge-graph agent over hiring documents</title>
+<meta name="description" content="TalentGraph ingests resumes, job descriptions, interview notes and a skill taxonomy into a typed knowledge graph, then answers questions with a visible agentic loop, hybrid graph+vector retrieval, citations and graph paths. Demo data is fictional.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">India AI Open · Round 2 · AI Engineer track</p>
+    <h1>TalentGraph</h1>
+    <p class="lede">A knowledge-graph agent over hiring documents. It ingests resumes, job
+      descriptions, interview notes and a skill taxonomy, extracts typed entities and
+      relations into a persistent graph, and answers questions with a visible multi-step
+      agent loop — planning, tool calls, inspection and revision — grounded in citations
+      and graph paths. When the corpus cannot support an answer, it says so.</p>
+    <p class="notice"><strong>Demo data:</strong> every person, company and outcome in the
+      seeded corpus is fictional, written for this project. No real candidate data, no API
+      keys, everything runs locally in your browser.</p>
+    <div id="stats" class="stats" aria-label="Graph statistics"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" aria-labelledby="ask-heading">
+    <h2 id="ask-heading">Ask the graph</h2>
+    <div class="ask-row">
+      <input id="question" type="text" autocomplete="off"
+        placeholder="e.g. Which candidates have Python and PostgreSQL and shipped payments projects?"
+        aria-label="Question">
+      <button id="ask-btn" class="primary">Ask</button>
+    </div>
+    <div class="chips" id="preset-questions" aria-label="Example questions"></div>
+
+    <div id="result" hidden>
+      <h3>Answer <span id="answer-meta" class="muted"></span></h3>
+      <div id="answer" class="answer"></div>
+
+      <div class="grid-2">
+        <div>
+          <h3>Citations</h3>
+          <ul id="citations" class="citations"></ul>
+          <h3>Graph paths</h3>
+          <ul id="paths" class="paths"></ul>
+        </div>
+        <div>
+          <h3>Subgraph</h3>
+          <div id="subgraph" class="subgraph"></div>
+          <p class="muted small">Nodes are coloured by type: Candidate, Company, Role,
+            Skill, Project, Certification. Edge labels are relation types.</p>
+        </div>
+      </div>
+
+      <h3>Agent trace <span class="muted small">(observability: every plan, tool call,
+        query and latency)</span></h3>
+      <ol id="trace" class="trace"></ol>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="ingest-heading">
+    <h2 id="ingest-heading">Ingestion</h2>
+    <p>Seeded corpus: <span id="corpus-summary"></span>. Upload your own
+      <code>.txt</code>, <code>.md</code> or <code>.json</code> document and it is parsed,
+      chunked and re-extracted into the graph immediately. Use the same
+      <code>Key: value</code> lines as the seeded documents
+      (<code>Candidate:</code>, <code>Worked at:</code>, <code>Skills:</code>,
+      <code>Projects: Name — description</code>, <code>Requires:</code>,
+      <code>Interviewed for:</code>, <code>Outcome:</code>,
+      <code>SkillA adjacent_to SkillB</code>).</p>
+    <div class="ask-row">
+      <input id="upload" type="file" accept=".txt,.md,.json" aria-label="Upload document">
+      <button id="reset-btn">Reset to seeded corpus</button>
+    </div>
+    <p id="ingest-status" class="muted" role="status"></p>
+    <details>
+      <summary>Documents in the graph</summary>
+      <ul id="documents" class="documents"></ul>
+    </details>
+    <p class="muted small">The graph persists in your browser via
+      <code>localStorage</code> (serialised nodes, edges and documents), so uploads survive
+      a reload. Reset clears it back to the seeded corpus.</p>
+  </section>
+
+  <section class="card" aria-labelledby="eval-heading">
+    <h2 id="eval-heading">Evaluation</h2>
+    <p>18 questions with expected answers, including two that must return
+      “insufficient evidence”. Metric: containment accuracy (every expected substring
+      present) plus citation coverage. Same set runs in Node with <code>node eval.js</code>.</p>
+    <button id="eval-btn" class="primary">Run evaluation</button>
+    <p id="eval-summary" class="muted" role="status"></p>
+    <div class="table-scroll">
+      <table id="eval-table" hidden>
+        <thead><tr><th>ID</th><th>Question</th><th>Expected</th><th>Result</th>
+          <th>Citations</th><th>Tool calls</th><th>Latency</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="how-heading">
+    <h2 id="how-heading">How it works</h2>
+    <ol class="how">
+      <li><strong>Ingest &amp; chunk.</strong> Documents are parsed by type and split into
+        line-aware chunks that keep structured fields intact for citation.</li>
+      <li><strong>Extract.</strong> Typed entities (Candidate, Company, Role, Skill,
+        Project, Certification) and relations (<code>worked_at</code>, <code>has_skill</code>,
+        <code>requires</code>, <code>adjacent_to</code>, <code>interviewed_for</code>,
+        derived <code>similar_to</code>) are extracted with the source document and exact
+        evidence line on every edge.</li>
+      <li><strong>Persist.</strong> The graph serialises to JSON in
+        <code>localStorage</code>; uploads re-extract and persist too.</li>
+      <li><strong>Retrieve hybrid.</strong> TF-IDF vector search over chunks is combined
+        with graph neighbourhood traversal of mentioned entities; every hit carries a
+        justification.</li>
+      <li><strong>Agent loop.</strong> A planner classifies intent and decomposes the
+        question into tool calls (<code>graph_query</code>, <code>vector_search</code>,
+        <code>doc_lookup</code>), inspects results, and revises — dropping filters,
+        expanding to adjacent skills, or falling back to documents — before answering.
+        It is not single-shot RAG.</li>
+      <li><strong>Ground.</strong> Answers cite source documents and show graph paths.
+        Unsupported questions return “insufficient evidence” instead of a guess.</li>
+    </ol>
+  </section>
+</main>
+
+<footer class="wrap muted small">
+  TalentGraph · built for India AI Open Round 2 · fictional demo corpus ·
+  contact: shubhamjain151983@gmail.com
+</footer>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="eval.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
